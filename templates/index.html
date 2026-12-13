@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CROSSDTA: Deep Learning Framework for Drug-Target Affinity Prediction</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <!-- App Container -->
+    <div class="app-container">
+
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-logo">
+                <i class="fa-solid fa-dna logo-icon"></i>
+                <div class="logo-text">
+                    <h1>CROSSDTA</h1>
+                    <span>Deep Learning Framework for Drug–Target Affinity Prediction</span>
+                </div>
+            </div>
+            <div class="header-badge">
+                <span class="status-dot"></span>
+                <span>Model Online</span>
+            </div>
+        </header>
+
+        <!-- Main Content (2-Column Grid) -->
+        <main class="app-main">
+
+            <!-- Left Side: Architecture Diagram (Locked and Attractive) -->
+            <section class="panel-left">
+                <div class="card glass architecture-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-circle-nodes"></i> Model Architecture</h2>
+                        <span class="zoom-hint"><i class="fa-solid fa-magnifying-glass-plus"></i> Click to Zoom</span>
+                    </div>
+                    <div class="architecture-img-container" id="architectureBtn">
+                        <img src="{{ url_for('static', filename='images/architecture.png') }}"
+                            alt="CROSSDTA Architecture Diagram" class="architecture-img">
+                        <div class="image-overlay">
+                            <i class="fa-solid fa-expand expand-icon"></i>
+                        </div>
+                    </div>
+                    <div class="architecture-footer">
+                        <p><strong>CROSSDTA pipeline</strong> maps drug SMILES via GCN/ChemBERTa & target proteins via
+                            ESM2/GAT, fusing them through a Cross-Attention module for pKd prediction.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Interaction & Predict Workspace -->
+            <section class="panel-right">
+
+                <!-- Input Card -->
+                <div class="card glass input-card">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-flask-vial"></i> Affinity Predictor</h2>
+                        <p class="subtitle">Enter drug SMILES & target protein sequence to compute binding affinity
+                            (pKd).</p>
+                    </div>
+
+                    <!-- Presets -->
+                    <div class="presets-section">
+                        <span class="presets-label">Quick Presets:</span>
+                        <div class="preset-chips">
+                            <button type="button" class="preset-chip" onclick="loadPreset(1)">
+                                <span class="preset-title">Imatinib + BCR-ABL</span>
+                                <span class="preset-desc">Leukemia target</span>
+                            </button>
+                            <button type="button" class="preset-chip" onclick="loadPreset(2)">
+                                <span class="preset-title">Gefitinib + EGFR</span>
+                                <span class="preset-desc">Lung cancer target</span>
+                            </button>
+                            <button type="button" class="preset-chip" onclick="loadPreset(3)">
+                                <span class="preset-title">Sorafenib + BRAF</span>
+                                <span class="preset-desc">Melanoma target</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Input Form -->
+                    <form id="predictionForm" class="prediction-form">
+                        <!-- SMILES Input -->
+                        <div class="form-group">
+                            <label for="smiles"><i class="fa-solid fa-atom"></i> Drug SMILES String</label>
+                            <div class="input-with-icon">
+                                <input type="text" id="smiles" name="smiles" placeholder="e.g. CC1=C(C=C(C=C1)NC(=O)..."
+                                    required>
+                                <button type="button" class="clear-btn" onclick="clearInput('smiles')"><i
+                                        class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+
+                        <!-- Protein Input -->
+                        <div class="form-group">
+                            <label for="protein"><i class="fa-solid fa-dna"></i> Target Protein Sequence</label>
+                            <div class="input-with-icon">
+                                <textarea id="protein" name="protein_sequence"
+                                    placeholder="e.g. SPNYDKWEMERTDITMKHKLGGGQYGE..." rows="5" required></textarea>
+                                <button type="button" class="clear-btn" onclick="clearInput('protein')"><i
+                                        class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+
+                        <!-- Action Button -->
+                        <button type="submit" id="submitBtn" class="btn-predict">
+                            <span class="btn-text">Run Affinity Prediction (pKd)</span>
+                            <i class="fa-solid fa-circle-play"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Loader State (Glass Overlay Card) -->
+                <div class="card glass loader-card hidden" id="loaderCard">
+                    <div class="loader-content">
+                        <div class="spinner-container">
+                            <div class="double-bounce1"></div>
+                            <div class="double-bounce2"></div>
+                        </div>
+                        <h3>Analyzing Affinity...</h3>
+                        <p class="loader-step">1. Transforming SMILES to Molecular Graph (R-GCN)...</p>
+                        <p class="loader-step">2. Running ESM-2 & Contact Map prediction...</p>
+                        <p class="loader-step">3. Computing Cross-Attention & MLP Affinity Output...</p>
+                    </div>
+                </div>
+
+                <!-- Error Toast / Box -->
+                <div class="error-box hidden" id="errorBox">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span id="errorMessage">Error text goes here.</span>
+                </div>
+
+                <!-- Output Dashboard (Appears below inputs) -->
+                <div class="card glass output-card hidden" id="outputCard">
+                    <div class="card-header">
+                        <h2><i class="fa-solid fa-square-poll-vertical"></i> Prediction Output</h2>
+                        <span class="timestamp-badge">Calculated just now</span>
+                    </div>
+
+                    <div class="output-grid">
+                        <!-- Score Display -->
+                        <div class="score-container">
+                            <span class="pkd-label">Predicted Binding Affinity</span>
+                            <div class="pkd-value-display">
+                                <span class="pkd-number" id="pkdVal">0.00</span>
+                                <span class="pkd-unit">pK<sub>d</sub></span>
+                            </div>
+                            <div class="pkd-strength-badge" id="bindingStrengthVal">
+                                Strength: -
+                            </div>
+                        </div>
+
+                        <!-- Molecular Visualizer (RDKit Generated 2D depiction) -->
+                        <div class="molecule-visualizer">
+                            <div class="visualizer-header">
+                                <span><i class="fa-solid fa-eye"></i> 2D Depiction (RDKit)</span>
+                            </div>
+                            <div class="molecule-img-wrapper">
+                                <img id="moleculeImg" src="" alt="Molecular Structure Drawing">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Scientific Context & Reference Card -->
+                    <div class="science-info-card">
+                        <div class="science-info-header">
+                            <i class="fa-solid fa-calculator"></i>
+                            <h3>pK<sub>d</sub> Binding Affinity Reference</h3>
+                        </div>
+                        
+                        <div class="reference-math-block">
+                            <div class="formula-container">
+                                <code>pK<sub>d</sub> = -log<sub>10</sub>(K<sub>d</sub>)</code>
+                            </div>
+                            <div class="variables-container">
+                                <div class="variable-item"><i class="fa-solid fa-square-root-variable"></i> <span><strong>K<sub>d</sub></strong> = Dissociation Constant</span></div>
+                                <div class="variable-item"><i class="fa-solid fa-circle-arrow-down"></i> <span><strong>Lower K<sub>d</sub></strong> = Stronger binding</span></div>
+                                <div class="variable-item"><i class="fa-solid fa-circle-arrow-up"></i> <span><strong>Higher pK<sub>d</sub></strong> = Stronger binding</span></div>
+                            </div>
+                        </div>
+
+                        <div class="reference-table-wrapper">
+                            <div class="ref-table-header">
+                                <span>pK<sub>d</sub> Value Range</span>
+                                <span>Binding Strength</span>
+                            </div>
+                            <div class="ref-table-body">
+                                <div class="ref-row">
+                                    <span class="range-val">&lt; 5</span>
+                                    <span class="strength-val val-very-weak">Very Weak</span>
+                                </div>
+                                <div class="ref-row">
+                                    <span class="range-val">5 – 6</span>
+                                    <span class="strength-val val-weak">Weak</span>
+                                </div>
+                                <div class="ref-row">
+                                    <span class="range-val">6 – 7</span>
+                                    <span class="strength-val val-moderate">Moderate</span>
+                                </div>
+                                <div class="ref-row">
+                                    <span class="range-val">7 – 8</span>
+                                    <span class="strength-val val-good">Good</span>
+                                </div>
+                                <div class="ref-row">
+                                    <span class="range-val">8 – 9</span>
+                                    <span class="strength-val val-strong">Strong</span>
+                                </div>
+                                <div class="ref-row">
+                                    <span class="range-val">9 – 10</span>
+                                    <span class="strength-val val-very-strong">Very Strong</span>
+                                </div>
+                                <div class="ref-row">
+                                    <span class="range-val">&gt; 10</span>
+                                    <span class="strength-val val-extremely-strong">Extremely Strong</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Metadata Grid -->
+                    <div class="metadata-grid">
+                        <div class="metadata-item">
+                            <span class="meta-label">Formula</span>
+                            <span class="meta-value" id="metaFormula">-</span>
+                        </div>
+                        <div class="metadata-item">
+                            <span class="meta-label">Mol. Weight</span>
+                            <span class="meta-value" id="metaWeight">-</span>
+                        </div>
+                        <div class="metadata-item">
+                            <span class="meta-label">Heavy Atoms</span>
+                            <span class="meta-value" id="metaAtoms">-</span>
+                        </div>
+                        <div class="metadata-item">
+                            <span class="meta-label">Protein Length</span>
+                            <span class="meta-value" id="metaProteinLen">-</span>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </main>
+    </div>
+
+    <!-- Image Lightbox Modal for Architecture Zoom -->
+    <div class="modal" id="imageModal">
+        <span class="close-modal" id="closeModalBtn">&times;</span>
+        <img class="modal-content" id="modalImg" src="">
+        <div id="caption">CROSSDTA Framework: Deep Learning Architecture for Drug-Target Affinity Prediction</div>
+    </div>
+
+    <!-- JS Logic -->
+    <script>
+        // Preset Data
+        const PRESETS = {
+            1: {
+                smiles: "CC1=C(C=C(C=C1)NC(=O)C2=CC=C(C=C2)CN3CCN(CC3)C)NC4=NC=CC(=N4)C5=CN=CC=C5",
+                protein: "SPNYDKWEMERTDITMKHKLGGGQYGEVYEGVWKKYSLTVAVKTLKEDTMEVEEFLKEAAVMKEIKHPNLVQLLGVCTREPPFYIITEFMTYGNLLDYLRECNRQEVSAVVLLYMATQISSAMEYLEKKNFIHRDLAARNCLVGENHLVKVADFGLSRLMTGDTYTAHAGAKFPIKWTAPESLAYNKFSIKSDVWAFGVLLWEIATYGMSPYPGIDLSQVYELLEKDYRMERPEGCPEKVYELMRACWQWNPSDRPS"
+            },
+            2: {
+                smiles: "COCCOC1=C(C=C2C(=C1)N=CN=C2NC3=CC(=C(C=C3)F)Cl)OCCCN4CCOCC4",
+                protein: "MRPSGTAGAALLALLAALCPASRALEEKKVCQGTSNKLTQLGTFEDHFLSLQRMFNNCEVVLGNLEITYVQRNYDLSFLKTIQEVAGYVLIALNTVERIPLENLQIIRGNMYYENSYALAVLSNYDANKTGLKELPMRNLQEILHGAVRFSNNPALCNVESIQWRDIVSSDFLSMSMDFQNHLGSCQKCDPSCPNGSCWGAGEENCQKLTKIICAQQCSGRCRGKSPSDCCHNQCAAGCTGPRESDCLVCRKFRDEATC"
+            },
+            3: {
+                smiles: "CNC(=O)C1=NC=CC(=C1)OC2=CC=C(C=C2)NC(=O)NC3=CC(=C(C=C3)Cl)C(F)(F)F",
+                protein: "MAALSGGGGGGAEPGQALFNGDMEPEAGAGAGAAASSAADPAIPEEVWNIKQMIKLTQEHIEALLDKFGGEHNPPSIYLDAYEEYTSKLDALQQREQQLLESLGNGTDFSVSSSASMDTVTSSSSSSLSVLPSSLSVFQNPTDVARSNPKSPQKPIVRVFLPNKQRTVVPARCGVTVRDSLKKALMMRGLIPECCAVYRIQDGEKKPIGWDTDISWLTGEELHVEVLENVPLTTHNFVRKTFFTLAFCDFCRKLLFGFRCQTCGYKFHQRCSTEVPLMCVNYDQLDLLFVSKFFEHHP"
+            }
+        };
+
+        function loadPreset(id) {
+            const data = PRESETS[id];
+            if (data) {
+                document.getElementById('smiles').value = data.smiles;
+                document.getElementById('protein').value = data.protein;
+
+                // Add active state to chip
+                document.querySelectorAll('.preset-chip').forEach((chip, index) => {
+                    if (index + 1 === id) {
+                        chip.classList.add('active');
+                    } else {
+                        chip.classList.remove('active');
+                    }
+                });
+            }
+        }
+
+        function clearInput(id) {
+            document.getElementById(id).value = '';
+            document.querySelectorAll('.preset-chip').forEach(chip => chip.classList.remove('active'));
+        }
+
+        // Lightbox Modal for Architecture Image
+        const modal = document.getElementById("imageModal");
+        const img = document.getElementById("architectureBtn");
+        const modalImg = document.getElementById("modalImg");
+        const closeModal = document.getElementById("closeModalBtn");
+
+        img.onclick = function () {
+            modal.style.display = "flex";
+            modalImg.src = "{{ url_for('static', filename='images/architecture.png') }}";
+        }
+
+        closeModal.onclick = function () {
+            modal.style.display = "none";
+        }
+
+        modal.onclick = function (e) {
+            if (e.target === modal || e.target === closeModal) {
+                modal.style.display = "none";
+            }
+        }
+
+        // Form submission and prediction API
+        const form = document.getElementById('predictionForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const loaderCard = document.getElementById('loaderCard');
+        const outputCard = document.getElementById('outputCard');
+        const errorBox = document.getElementById('errorBox');
+        const errorMessage = document.getElementById('errorMessage');
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            // Clear previous states
+            errorBox.classList.add('hidden');
+            outputCard.classList.add('hidden');
+
+            // Show Loader
+            loaderCard.classList.remove('hidden');
+            submitBtn.disabled = true;
+            submitBtn.classList.add('loading');
+
+            // Rotate loader messages during inference
+            const steps = [
+                "Transforming SMILES to Molecular Graph (R-GCN)...",
+                "Extracting features using ChemBERTa model...",
+                "Running ESM-2 model and predicting protein contact map...",
+                "Computing Cross-Attention (Cross-Fusion module)...",
+                "Applying prediction MLP for Drug-Target affinity (pKd)..."
+            ];
+            let stepIndex = 0;
+            const stepEl = document.querySelector('.loader-step');
+            const intervalId = setInterval(() => {
+                stepIndex = (stepIndex + 1) % steps.length;
+                stepEl.textContent = `${stepIndex + 1}. ${steps[stepIndex]}`;
+            }, 3000);
+
+            const smilesVal = document.getElementById('smiles').value;
+            const proteinVal = document.getElementById('protein').value;
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        smiles: smilesVal,
+                        protein_sequence: proteinVal
+                    })
+                });
+
+                const data = await response.json();
+
+                clearInterval(intervalId);
+                loaderCard.classList.add('hidden');
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('loading');
+
+                if (data.success) {
+                    // Update outputs
+                    document.getElementById('pkdVal').textContent = data.pkd.toFixed(2);
+
+                    // Determine binding strength category based on pKd ranges
+                    let strength = "";
+                    let strengthClass = "";
+                    if (data.pkd < 5.0) {
+                        strength = "Very Weak Binding";
+                        strengthClass = "strength-very-weak";
+                    } else if (data.pkd < 6.0) {
+                        strength = "Weak Binding";
+                        strengthClass = "strength-weak";
+                    } else if (data.pkd < 7.0) {
+                        strength = "Moderate Binding";
+                        strengthClass = "strength-moderate";
+                    } else if (data.pkd < 8.0) {
+                        strength = "Good Binding";
+                        strengthClass = "strength-good";
+                    } else if (data.pkd < 9.0) {
+                        strength = "Strong Binding";
+                        strengthClass = "strength-strong";
+                    } else if (data.pkd <= 10.0) {
+                        strength = "Very Strong Binding";
+                        strengthClass = "strength-very-strong";
+                    } else {
+                        strength = "Extremely Strong Binding";
+                        strengthClass = "strength-extremely-strong";
+                    }
+                    
+                    const badge = document.getElementById('bindingStrengthVal');
+                    badge.innerHTML = `<i class="fa-solid fa-bolt"></i> ${strength}`;
+                    badge.className = `pkd-strength-badge ${strengthClass}`;
+
+                    // Render RDKit drawing
+                    document.getElementById('moleculeImg').src = `data:image/png;base64,${data.smiles_img}`;
+
+                    // Update Metadata
+                    document.getElementById('metaFormula').textContent = data.formula;
+                    document.getElementById('metaWeight').textContent = `${data.mw} g/mol`;
+                    document.getElementById('metaAtoms').textContent = data.atoms;
+                    document.getElementById('metaProteinLen').textContent = `${data.protein_len} AA`;
+
+
+                    // Show Output
+                    outputCard.classList.remove('hidden');
+                    outputCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+                } else {
+                    showError(data.error || "An unknown error occurred.");
+                }
+            } catch (err) {
+                clearInterval(intervalId);
+                loaderCard.classList.add('hidden');
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('loading');
+                showError("Connection error. Ensure the server is running and models are fully initialized.");
+                console.error(err);
+            }
+        });
+
+        function showError(msg) {
+            errorMessage.textContent = msg;
+            errorBox.classList.remove('hidden');
+            errorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    </script>
+</body>
+
+</html>
